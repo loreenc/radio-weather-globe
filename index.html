@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radio Weather Globe — 3D weather for radio amateurs</title>
+<meta name="description" content="A 3D weather globe for radio amateurs: satellite clouds, live weather points, radiosonde launch countdowns, and Meteor-M LRPT pass predictions.">
+<link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Widgets/widgets.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=74">
+</head>
+<body>
+<div id="globe"></div>
+
+<header class="panel" id="title-panel">
+  <h1>Radio Weather Globe</h1>
+  <p class="sub">3D weather for radio amateurs</p>
+  <p class="hint">When can you next receive a weather satellite at 137.9&nbsp;MHz? When do the balloons launch? Live clouds, weather and radiosondes on one globe.</p>
+  <div class="chips">
+    <button id="chip-tour" type="button">Take the 60-second tour</button>
+    <button id="chip-pass" type="button">My next Meteor pass</button>
+    <button id="chip-dubai" type="button">Dubai in 3D</button>
+  </div>
+</header>
+
+<div id="next-pass" hidden></div>
+<div id="tour-caption" hidden></div>
+<button id="panel-toggle" type="button" aria-expanded="true">Hide panels</button>
+<div id="sheet">
+<section class="panel" id="controls">
+  <h2>Layers</h2>
+  <label><input type="checkbox" id="toggle-clouds" checked> <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10.2a3.8 3.8 0 0 0 .6-7.5A5.5 5.5 0 0 0 7.1 8.7 4.2 4.2 0 0 0 7 18Z"/></svg>Satellite clouds (NOAA infrared)</label>
+  <label class="slider">Cloud opacity <input type="range" id="cloud-opacity" min="0" max="100" value="65"></label>
+  <label><input type="checkbox" id="toggle-weather" checked> <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4a2 2 0 0 1 4 0v9.3a4.5 4.5 0 1 1-4 0Z"/></svg>Live weather points</label>
+  <label><input type="checkbox" id="toggle-sonde" checked> <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12ZM8.6 13.8 10.4 18M15.4 13.8 13.6 18M10 18h4v3h-4z"/></svg>Radiosonde launch stations</label>
+  <label><input type="checkbox" id="toggle-sat" checked> <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8l4 4-4 4-4-4zM9.5 9.5 4 4M6.5 3.5 3.5 6.5M14.5 14.5 20 20M17.5 20.5l3-3"/></svg>Meteor-M satellites</label>
+  <label><input type="checkbox" id="toggle-sim" checked> <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h.01M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>Simulated receiver demo (synthetic data)</label>
+  <label><input type="checkbox" id="toggle-buildings" checked> <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M9 21V9l3-3 3 3v12M6 21h12M12 12v.01M12 16v.01"/></svg>Dubai 3D buildings (auto when zoomed in)</label>
+  <div class="scene-modes" role="group" aria-label="Scene mode">
+    <button type="button" data-scene="day" class="active">Day</button>
+    <button type="button" data-scene="night">Night</button>
+    <button type="button" data-scene="rain">Rain</button>
+    <button type="button" data-scene="snow">Snow</button>
+  </div>
+  <button id="reset-view" type="button">Reset view (or double-click globe)</button>
+  <button id="tour-play" type="button">Take the tour</button>
+  <button id="sim-play" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Play sonde flight</button>
+  <button id="fly-dubai" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8z"/></svg>Fly to Dubai 3D</button>
+  <div id="status" role="status">Loading globe…</div>
+</section>
+
+<section class="panel" id="pass-panel">
+  <h2>Next Meteor-M LRPT pass</h2>
+  <p class="hint">Receiver location (demo default: Dubai, matching common SDR demo data). Edit or use your browser location — it stays in your browser.</p>
+  <div class="row">
+    <label>Lat <input id="obs-lat" type="number" step="0.001" value="25.205"></label>
+    <label>Lon <input id="obs-lon" type="number" step="0.001" value="55.271"></label>
+    <button id="obs-apply" type="button">Predict</button>
+    <button id="obs-geo" type="button">Use my location</button>
+  </div>
+  <div id="grid-locator" class="hint"></div>
+  <div id="pass-list">Fetching TLEs…</div>
+  <p class="hint">Tune 137.900&nbsp;MHz (check SatNOGS on the day: 137.1 / 137.9, 72k / 80k). A 55&nbsp;cm whip is a quarter wave at 137&nbsp;MHz; a V-dipole works better.</p>
+</section>
+
+<section class="panel" id="sonde-panel">
+  <h2>Radiosonde countdown</h2>
+  <div id="sonde-countdown">—</div>
+  <p class="hint">Typical launch window: ~45 min before the 00 / 12 UTC synoptic times (07:15 / 19:15 in China). Listen near 400–406&nbsp;MHz with an SDR.</p>
+</section>
+</div>
+
+<div class="panel" id="info" hidden>
+  <button id="info-close" type="button" aria-label="Close">×</button>
+  <div id="info-body"></div>
+</div>
+
+<footer>
+  Data: NOAA nowCOAST satellite imagery · Open-Meteo · Esri World Imagery · Buildings © OpenStreetMap contributors · TLEs via tle.ivanstanojevic.me · Built with CesiumJS. Public data only.
+</footer>
+
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Cesium.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+<script src="markers.js?v=74"></script>
+<script src="app.js?v=74"></script>
+</body>
+</html>
