@@ -339,7 +339,9 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 4; pointer-events
   border-radius: 4px; color: #e6eef8; }
 .row label { padding: 0; border-left: 0; }
 .row label:hover { background: transparent; }
-#controls label { min-height: 32px; display: flex; align-items: center; }
+#controls label { min-height: 32px; display: flex; align-items: center; gap: 6px; text-align: left; }
+#controls label .icon { flex: none; margin-right: 0; }
+#controls label input[type="checkbox"] { order: 3; }
 #controls label:has(#toggle-clouds) { border-left-color: #38bdf8; }
 #controls label:has(#toggle-weather) { border-left-color: #60a5fa; }
 #controls label:has(#toggle-sonde) { border-left-color: #f59e0b; }

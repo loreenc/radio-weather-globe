@@ -1154,8 +1154,8 @@ function updateBuildingsVisibility() {
   /* Dim/desaturate the satellite base while buildings are up so the lit
      city reads against it; restore the globe lift otherwise. */
   if (esriLayer) {
-    const night = showB && sceneMode !== "day";
-    esriLayer.brightness = night ? 0.22 : (showB ? 0.75 : 1.12);
+    const night = sceneMode !== "day";
+    esriLayer.brightness = night ? (showB ? 0.22 : 0.45) : (showB ? 0.75 : 1.12);
     esriLayer.contrast = night ? 1.35 : (showB ? 1.15 : 1.05);
     esriLayer.saturation = night ? 0.28 : (showB ? 0.45 : 1.15);
     esriLayer.gamma = night ? 0.72 : 1.0;
@@ -1374,3 +1374,6 @@ document.querySelectorAll("[data-scene]").forEach((btn) => {
 burjParts.forEach((e) => {
   e.polygon.material = Cesium.Color.fromCssColorString("#e9e2d4");
 });
+
+/* Review fix: on narrow screens start with panels hidden so the globe shows. */
+if (window.innerWidth < 760) $("panel-toggle").click();
