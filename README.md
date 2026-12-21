@@ -4,6 +4,10 @@ A 3D weather globe for radio amateurs, built for Merry Shipmas (Dec 13–20, 202
 
 **Live demo:** https://radio-weather.aomz.eu.cc/
 
+**Demo video (59s):** click the image to watch.
+
+[![Radio Weather Globe demo](radio-weather-globe-demo-thumb.jpg)](radio-weather-globe-demo.mp4)
+
 **What it does**
 - A first screen that asks the receiver's question — "When can you next receive a weather satellite at 137.9 MHz? When do the balloons launch?" — with three entry chips (60-second tour / my next Meteor pass / Dubai in 3D) over a dark HUD-style interface
 - A next-pass countdown at the top: your next receivable Meteor-M pass, computed in the browser, with times in UTC and local time
