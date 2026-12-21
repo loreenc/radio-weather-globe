@@ -9,10 +9,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=76">
+<link rel="stylesheet" href="style.css?v=99">
 </head>
 <body>
 <div id="globe"></div>
+<div id="globe-fallback" hidden>
+  <p>The 3D globe could not start in this embedded preview (WebGL may be unavailable here).</p>
+  <a href="https://radio-weather.aomz.eu.cc/" target="_blank" rel="noopener">Open the full globe ↗</a>
+</div>
+<a id="open-full" href="https://radio-weather.aomz.eu.cc/" target="_blank" rel="noopener">Open full globe ↗</a>
+<noscript><div id="globe-fallback-noscript">This globe needs JavaScript and WebGL. <a href="https://radio-weather.aomz.eu.cc/" target="_blank" rel="noopener">Open the full globe ↗</a></div></noscript>
 
 <header class="panel" id="title-panel">
   <h1>Radio Weather Globe</h1>
@@ -44,10 +50,11 @@
     <button type="button" data-scene="rain">Rain</button>
     <button type="button" data-scene="snow">Snow</button>
   </div>
-  <button id="reset-view" type="button">Reset view (or double-click globe)</button>
+  <button id="reset-view" type="button">Reset view</button>
   <button id="tour-play" type="button">Take the tour</button>
   <button id="sim-play" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Play sonde flight</button>
   <button id="fly-dubai" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8z"/></svg>Fly to Dubai 3D</button>
+  <button id="fly-receiver" type="button">Fly to receiver</button>
   <div id="status" role="status">Loading globe…</div>
 </section>
 
@@ -83,7 +90,7 @@
 
 <script src="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Cesium.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
-<script src="markers.js?v=76"></script>
-<script src="app.js?v=76"></script>
+<script src="markers.js?v=99"></script>
+<script src="app.js?v=99"></script>
 </body>
 </html>

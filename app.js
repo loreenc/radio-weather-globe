@@ -27,12 +27,28 @@ function fmtLocalHM(d) {
 }
 
 /* ---------- Cesium globe ---------- */
+/* Embedded previews (hackathon platform iframe) get a compact, lighter
+   mode: panels start hidden, lower MSAA/resolution, and an "open full"
+   escape hatch. If Cesium or WebGL fails to start, show a fallback card
+   with that link instead of a blank globe area. */
+const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const SMALL_VIEW = window.innerWidth < 1100 || window.innerHeight < 700;
+if (EMBEDDED) document.body.classList.add("embed");
+if (SMALL_VIEW) document.body.classList.add("small-view");
+function showGlobeFallback() {
+  const el = $("globe-fallback");
+  if (el) el.hidden = false;
+  setStatus("3D globe could not start here — open the full globe.");
+}
+if (typeof Cesium === "undefined") { showGlobeFallback(); throw new Error("Cesium failed to load"); }
 Cesium.Ion.defaultAccessToken = "";
 /* Rendering matches our single-target replay pages (which match the main
    site): Esri satellite imagery via ArcGisMapServerImageryProvider with
    brightness/contrast/saturation lift, main-site atmosphere parameters,
    Re:Earth keyless 3D terrain, MSAA 4, no globe lighting darkening. */
-const viewer = new Cesium.Viewer("globe", {
+let viewer;
+try {
+  viewer = new Cesium.Viewer("globe", {
   baseLayerPicker: false,
   geocoder: false,
   homeButton: false,
@@ -45,7 +61,15 @@ const viewer = new Cesium.Viewer("globe", {
   infoBox: false,
   selectionIndicator: false,
   baseLayer: false,
-  msaaSamples: 4
+  msaaSamples: EMBEDDED ? 2 : 4
+  });
+} catch (e) { showGlobeFallback(); throw e; }
+if (EMBEDDED) viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.25);
+/* An iframe may start hidden or 0-sized and only gain its real size after
+   load, without a resize event Cesium notices. Nudge it a few times. */
+[0, 300, 1000, 2500].forEach((t) => setTimeout(() => { try { viewer.resize(); } catch (e) {} }, t));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { try { viewer.resize(); } catch (e) {} }
 });
 viewer.targetFrameRate = 60;
 viewer.scene.skyAtmosphere.show = true;
@@ -63,7 +87,7 @@ viewer.shadows = true;
 viewer.scene.shadowMap.size = 1024;
 viewer.scene.shadowMap.softShadows = true;
 viewer.scene.shadowMap.maximumDistance = 15000;
-viewer.scene.shadowMap.darkness = 0.45;
+viewer.scene.shadowMap.darkness = 0.75;
 viewer.scene.globe.depthTestAgainstTerrain = false;
 let esriLayer = null;
 
@@ -220,7 +244,7 @@ function glbMarker(uri, scale, minimumPixelSize, headingOffsetDeg, tint, tintAmo
       orientation: orient(position, headingDeg),
       model: { uri, minimumPixelSize, scale,
         lightColor: new Cesium.Cartesian3(2.6, 2.6, 2.6),
-        silhouetteColor: Cesium.Color.fromCssColorString("#0b1120").withAlpha(0.85),
+        silhouetteColor: Cesium.Color.fromCssColorString("#0b1120").withAlpha(0.5),
         silhouetteSize: silhouette != null ? silhouette : 1.0,
         color: tint ? Cesium.Color.fromCssColorString(tint) : Cesium.Color.WHITE,
         colorBlendMode: replace ? Cesium.ColorBlendMode.REPLACE : Cesium.ColorBlendMode.MIX,
@@ -295,11 +319,11 @@ const stationMarker = flatMarker((ctx) => {
   ctx.fillStyle = "#0b1120";
   ctx.fillRect(26, 52, 12, 9);
 }, 26);
-const satelliteMarker = glbMarker("models/satellite_neon.glb", 1.8, 64, 0, "#fbbf24", 0.4, 0.6);
+const satelliteMarker = glbMarker("models/satellite_vc.glb", 1.8, 72);
 /* Cesium's HPR frame treats model +X as forward; the Neon aircraft nose
    is +Z, i.e. 90 deg clockwise from heading — crab-walking sideways.
    Offset -90 puts the nose on the heading. */
-const aircraftMarker = glbMarker("models/aircraft_neon.glb", 1.1, 44, -90, "#22d3ee", 0.9, 0, true);
+const aircraftMarker = glbMarker("models/aircraft_vc.glb", 1.1, 44, -90, "#22d3ee", 0.9, 0, true);
 
 /* Icon size by camera height: full size regionally, ~half at globe scale
    so the Gulf cluster stops overlapping. Smooth log interpolation. */
@@ -386,7 +410,7 @@ const sondeEntities = [];
 SONDE_STATIONS.forEach(([name, lat, lon]) => {
   const num = name.match(/\d{5}/);
   const short = num ? num[0] : "sonde";
-  const ent = glbMarker("models/station_neon.glb", 1.1, 52)("radiosonde:" + name, "🎈 " + short, lon, lat, 0,
+  const ent = glbMarker("models/station_vc.glb", 1.1, 52)("radiosonde:" + name, "🎈 " + short, lon, lat, 0,
     "<h3>" + esc(name) + "</h3><p>Radiosonde station. Balloons launch about 45 min " +
       "before the 00 / 12 UTC synoptic times (07:15 / 19:15 in China). " +
       "Listen near 400–406 MHz with an SDR and a simple ground-plane antenna.</p>");
@@ -654,13 +678,18 @@ function drawSatellites() {
 $("toggle-sat").addEventListener("change", (e) => {
   satEntities.forEach((m) => { if (m.setShow) m.setShow(e.target.checked); else m.show = e.target.checked; });
 });
-$("obs-apply").addEventListener("click", () => { renderPasses(); drawSatellites(); });
+function flyToObserver() {
+  const lat = parseFloat($("obs-lat").value), lon = parseFloat($("obs-lon").value);
+  if (isFinite(lat) && isFinite(lon))
+    viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lon, lat - 12, 4200000), duration: 2.2 });
+}
+$("obs-apply").addEventListener("click", () => { renderPasses(); drawSatellites(); flyToObserver(); });
 $("obs-geo").addEventListener("click", () => {
   if (!navigator.geolocation) { setStatus("Geolocation is not available in this browser."); return; }
   navigator.geolocation.getCurrentPosition((pos) => {
     $("obs-lat").value = pos.coords.latitude.toFixed(3);
     $("obs-lon").value = pos.coords.longitude.toFixed(3);
-    renderPasses(); drawSatellites();
+    renderPasses(); drawSatellites(); flyToObserver();
   }, () => setStatus("Could not get your location; type lat/lon instead."));
 });
 
@@ -911,7 +940,7 @@ $("panel-toggle").addEventListener("click", () => {
   const ctx = canvas.getContext("2d");
   let dpr = 1;
   function resize() {
-    dpr = Math.min(3, window.devicePixelRatio || 1);
+    dpr = Math.min(EMBEDDED ? 2 : 3, window.devicePixelRatio || 1);
     canvas.width = Math.round(window.innerWidth * dpr);
     canvas.height = Math.round(window.innerHeight * dpr);
     canvas.style.width = window.innerWidth + "px";
@@ -1000,6 +1029,10 @@ $("panel-toggle").addEventListener("click", () => {
       if (String(text).includes("Burj") &&
           viewer.camera.positionCartographic.height > 400000) continue;
       const selected = window.__rwgSelected === ent;
+      /* Small embedded previews crowd fast: keep satellite/sonde/station
+         labels, drop weather-city and SIM-plane labels unless selected. */
+      if ((EMBEDDED || window.innerWidth < 1100 || window.innerHeight < 700) &&
+          meta.priority < 60 && !selected) continue;
       const rawText = String(text);
       items.push({ x: win.x, y: win.y, kind: iconKindOf(rawText),
                    text: rawText.replace(/^[🎈🛰✈]\s*/u, ""),
@@ -1114,21 +1147,74 @@ async function loadBuildings() {
       geometry: new Cesium.PolygonGeometry({
         polygonHierarchy: new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(flat)),
         extrudedHeight: h, closeBottom: false,
-        vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT }),
-      attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(nightColor(h).withAlpha(sceneMode === "day" ? 1 : 0.72)) }
+        vertexFormat: Cesium.VertexFormat.POSITION_NORMAL_AND_ST }),
+      attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(nightColor(h).withAlpha(sceneMode === "day" ? 1 : 0.88)) }
     }));
+    let appearance;
+    if (sceneMode !== "day") {
+      const dubaiCenter = Cesium.Cartesian3.fromDegrees(55.2708, 25.2048, 0);
+      const enuFrame = Cesium.Transforms.eastNorthUpToFixedFrame(dubaiCenter);
+      const basis = (col) => { const v = Cesium.Matrix4.getColumn(enuFrame, col, new Cesium.Cartesian4());
+        return new Cesium.Cartesian3(v.x, v.y, v.z); };
+      const mat = new Cesium.Material({ fabric: { type: "DubaiNightFacade" + Date.now(), uniforms: {
+        u_center: dubaiCenter, u_east: basis(0), u_north: basis(1), u_up: basis(2),
+        u_floorHeight: 3.6, u_bayWidth: 2.8, u_maxGradHeight: 220.0 }, source: `
+        float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+        czm_material czm_getMaterial(czm_materialInput materialInput){
+          czm_material m=czm_getDefaultMaterial(materialInput);
+          vec3 posEC=-materialInput.positionToEyeEC; float camDist=length(posEC);
+          vec3 posWC=(czm_inverseView*vec4(posEC,1.0)).xyz;
+          vec3 normalWC=normalize(czm_inverseViewRotation*materialInput.normalEC);
+          vec3 rel=posWC-u_center;
+          vec3 enuPos=vec3(dot(rel,u_east),dot(rel,u_north),dot(rel,u_up));
+          vec3 enuNormal=normalize(vec3(dot(normalWC,u_east),dot(normalWC,u_north),dot(normalWC,u_up)));
+          float isRoof=smoothstep(0.75,0.92,enuNormal.z);
+          float hNorm=clamp(enuPos.z/u_maxGradHeight,0.0,1.0);
+          vec3 wallColor=mix(vec3(0.031,0.075,0.133),vec3(0.118,0.275,0.451),pow(hNorm,0.85)*0.5);
+          vec3 viewDirEC=normalize(materialInput.positionToEyeEC);
+          float fresnel=pow(1.0-clamp(abs(dot(materialInput.normalEC,viewDirEC)),0.0,1.0),2.6);
+          wallColor+=vec3(0.18,0.48,0.78)*fresnel*0.32;
+          vec2 hn=enuNormal.xy; float hLen=length(hn);
+          vec2 tangent=hLen>0.001?vec2(-hn.y,hn.x)/hLen:vec2(1.0,0.0);
+          float u=dot(enuPos.xy,tangent); float v=enuPos.z;
+          vec2 gridCoord=vec2(u/u_bayWidth,v/u_floorHeight);
+          vec2 cellId=floor(gridCoord); vec2 cellUV=fract(gridCoord);
+          vec2 fw=fwidth(gridCoord); float pixelFreq=max(fw.x,fw.y);
+          float detailFactor=1.0-smoothstep(0.40,1.25,pixelFreq);
+          vec2 aa=max(fw*1.15,vec2(0.025));
+          float wx=smoothstep(0.18-aa.x,0.18+aa.x,cellUV.x)*(1.0-smoothstep(0.82-aa.x,0.82+aa.x,cellUV.x));
+          float wy=smoothstep(0.28-aa.y,0.28+aa.y,cellUV.y)*(1.0-smoothstep(0.76-aa.y,0.76+aa.y,cellUV.y));
+          float windowMask=mix(0.28,wx*wy,detailFactor);
+          float roomRand=hash21(cellId+floor(enuNormal.xy*10.0));
+          float floorRand=hash21(vec2(cellId.y,floor(u/28.0)));
+          float litProb=mix(0.38,0.72,step(0.65,floorRand));
+          float isLit=step(1.0-litProb,roomRand);
+          float aboveBase=smoothstep(2.5,5.5,v);
+          vec3 warmLight=mix(vec3(1.0,0.68,0.24),vec3(1.0,0.86,0.52),hash21(cellId*1.7));
+          vec3 winColor=mix(warmLight,vec3(0.62,0.86,1.0),step(0.82,hash21(cellId*3.1)));
+          float distFade=1.0-0.55*smoothstep(2500.0,12000.0,camDist);
+          vec3 litFacade=wallColor+winColor*(0.0*windowMask*isLit*(1.0-isRoof)*aboveBase*distFade*1.15);
+          vec3 roofColor=vec3(0.055,0.115,0.195)+vec3(0.08,0.20,0.35)*fresnel*0.25;
+          m.diffuse=mix(litFacade,roofColor,isRoof); m.alpha=1.0; return m;
+        }` } });
+      appearance = new Cesium.MaterialAppearance({ material: mat, translucent: false, closed: true, flat: true });
+      const bloom = viewer.scene.postProcessStages.bloom;
+      bloom.enabled = false; bloom.uniforms.contrast = 118; bloom.uniforms.brightness = -0.15;
+      bloom.uniforms.delta = 1.0; bloom.uniforms.sigma = 2.2; bloom.uniforms.stepSize = 1.5;
+    } else {
+      viewer.scene.postProcessStages.bloom.enabled = false;
+      appearance = new Cesium.PerInstanceColorAppearance({ flat: false, translucent: false });
+    }
     buildingsPrimitive = viewer.scene.primitives.add(new Cesium.Primitive({
-      geometryInstances: instances,
-      appearance: new Cesium.PerInstanceColorAppearance({ flat: false, translucent: sceneMode !== "day" }),
-      asynchronous: true
+      geometryInstances: instances, appearance, asynchronous: true
     }));
-    const outlines = rows.filter(([h]) => sceneMode !== "day" && h >= 50).map(([h, flat]) =>
+    const outlines = rows.filter(([h]) => sceneMode !== "day" && h >= 25).map(([h, flat]) =>
       new Cesium.GeometryInstance({
         geometry: new Cesium.PolygonOutlineGeometry({
           polygonHierarchy: new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(flat)),
-          extrudedHeight: h }),
+          height: h + 0.3 }),
         attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(
-          Cesium.Color.fromCssColorString("#38bdf8").withAlpha(0.55)) }
+          Cesium.Color.fromCssColorString(h >= 120 ? "#FFD27D" : "#D99B43").withAlpha(0.85)) }
       }));
     roofsPrimitive = viewer.scene.primitives.add(new Cesium.Primitive({
       geometryInstances: outlines,
@@ -1137,7 +1223,7 @@ async function loadBuildings() {
     }));
     buildingsPrimitive.show = $("toggle-buildings").checked &&
       viewer.camera.positionCartographic.height < BUILDINGS_SHOW_BELOW_M;
-  } catch (e) { /* buildings are an enhancement; globe works without them */ }
+  } catch (e) { console.error('Dubai buildings failed:', e); }
   buildingsLoading = false;
 }
 function updateBuildingsVisibility() {
@@ -1352,7 +1438,7 @@ document.querySelectorAll("[data-scene]").forEach((btn) => {
       fxStart(on ? v : "none");
       return;
     }
-    sceneMode = v;
+    sceneMode = v; document.body.classList.remove("sweep"); void document.body.offsetWidth; document.body.classList.add("sweep");
     document.querySelectorAll("[data-scene]").forEach((b) => {
       if (b.dataset.scene === "day" || b.dataset.scene === "night")
         b.classList.toggle("active", b === btn);
@@ -1375,5 +1461,27 @@ burjParts.forEach((e) => {
   e.polygon.material = Cesium.Color.fromCssColorString("#e9e2d4");
 });
 
-/* Review fix: on narrow screens start with panels hidden so the globe shows. */
-if (window.innerWidth < 760) $("panel-toggle").click();
+/* Review fix: on narrow screens start with panels hidden so the globe shows.
+   Same for embedded previews and short viewports, where the four corner
+   panels would cover most of the globe. */
+if (EMBEDDED || window.innerWidth < 1100 || window.innerHeight < 700) $("panel-toggle").click();
+
+/* Bigger tile cache so replays/recordings reuse fetched tiles. */
+viewer.scene.globe.tileCacheSize = 1000;
+
+$("fly-receiver").addEventListener("click", flyToObserver);
+
+/* Shareable receiver link + remember last location (browser only). */
+(function(){
+  const q=new URLSearchParams(location.search);
+  const la=parseFloat(q.get("lat")), lo=parseFloat(q.get("lon"));
+  const saved=JSON.parse(localStorage.getItem("rwg-observer")||"null");
+  if(isFinite(la)&&isFinite(lo)){$("obs-lat").value=la;$("obs-lon").value=lo;}
+  else if(saved){$("obs-lat").value=saved.lat;$("obs-lon").value=saved.lon;}
+  if(isFinite(la)||saved){renderPasses();drawSatellites();}
+  $("obs-apply").addEventListener("click",()=>{
+    const lat=$("obs-lat").value, lon=$("obs-lon").value;
+    localStorage.setItem("rwg-observer",JSON.stringify({lat,lon}));
+    history.replaceState(null,"","?lat="+lat+"&lon="+lon);
+  });
+})();

@@ -379,3 +379,44 @@ footer { background: linear-gradient(transparent, rgba(4,7,13,0.92) 45%); }
 .scene-modes button.active { background: rgba(56,189,248,0.20);
   border-color: var(--sky-accent); color: var(--text-primary); }
 #weather-fx { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+
+/* Embedded preview (v79): compact title, no footer, open-full escape hatch,
+   and a visible fallback card if WebGL/Cesium cannot start. */
+#open-full { display: none; }
+body.embed #open-full {
+  display: inline-block; position: fixed; z-index: 21;
+  left: 50%; bottom: 14px; transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 999px;
+  background: #f59e0b; color: #1a1200; font-weight: 700; font-size: 13px;
+  text-decoration: none; box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+}
+body.embed footer { display: none; }
+body.embed #title-panel { max-width: 300px; padding: 10px 12px; }
+body.embed #title-panel h1 { font-size: 18px; }
+body.embed #title-panel .hint { display: none; }
+#globe-fallback, #globe-fallback-noscript {
+  position: fixed; z-index: 30; left: 50%; top: 50%;
+  transform: translate(-50%, -50%); max-width: min(420px, calc(100vw - 32px));
+  padding: 18px 20px; border-radius: 14px; text-align: center;
+  background: rgba(8, 22, 34, 0.94); border: 1px solid rgba(255,255,255,0.2);
+  color: #eef4f8; font-size: 14px; line-height: 1.5;
+}
+#globe-fallback a, #globe-fallback-noscript a {
+  display: inline-block; margin-top: 10px; padding: 8px 16px;
+  border-radius: 999px; background: #f59e0b; color: #1a1200;
+  font-weight: 700; text-decoration: none;
+}
+
+#controls label:has(#toggle-clouds) .icon { color: #38bdf8; }
+#controls label:has(#toggle-weather) .icon { color: #60a5fa; }
+#controls label:has(#toggle-sonde) .icon { color: #f59e0b; }
+#controls label:has(#toggle-sat) .icon { color: #fb7185; }
+#controls label:has(#toggle-sim) .icon { color: #34d399; }
+#controls label:has(#toggle-buildings) .icon { color: #a78bfa; }
+#obs-lat,#obs-lon{width:96px;}
+
+body.sweep::after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(125,211,252,.18) 50%,transparent 60%);background-size:250% 100%;animation:sweep 1.2s ease forwards;z-index:50}
+@keyframes sweep{from{background-position:120% 0}to{background-position:-120% 0}}
+
+#fly-receiver{width:100%;margin-top:8px;}
+#reset-view{white-space:nowrap;}
