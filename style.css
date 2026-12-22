@@ -420,3 +420,23 @@ body.sweep::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 
 #fly-receiver{width:100%;margin-top:8px;}
 #reset-view{white-space:nowrap;}
+
+/* v101 feedback (@eliot): on phones the next-pass pill sat over the
+   bottom sheet (Layers / countdown). Park it under the title instead;
+   panels already start hidden on small screens. */
+@media (max-width: 820px) {
+  #next-pass { top: 86px; bottom: auto; }
+}
+
+/* v102: phone title wraps to two lines, so the pill needs more clearance. */
+@media (max-width: 820px) {
+  #next-pass { top: 128px; }
+}
+
+/* v103: tour caption overlapped the next-pass pill on phones. Hide the
+   pill during the tour and park the caption above the footer. */
+body.tour-on #next-pass { display: none; }
+@media (max-width: 820px) {
+  #tour-caption { bottom: calc(64px + env(safe-area-inset-bottom));
+    max-width: 92vw; font-size: 14px; padding: 10px 14px; }
+}

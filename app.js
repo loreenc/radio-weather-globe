@@ -25,6 +25,27 @@ function fmtUTC(d) {
 function fmtLocalHM(d) {
   return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
+/* Feedback (@han): "local" was ambiguous when tracking a remote receiver.
+   Bracketed times are always the viewer's browser timezone, never the
+   receiver's; say so, with the UTC offset. */
+function fmtBrowserHM(d) {
+  const offMin = -d.getTimezoneOffset();
+  const sign = offMin < 0 ? "-" : "+";
+  const abs = Math.abs(offMin);
+  const off = "UTC" + sign + Math.floor(abs / 60) +
+    (abs % 60 ? ":" + String(abs % 60).padStart(2, "0") : "");
+  return fmtLocalHM(d) + " your browser time, " + off;
+}
+/* Feedback (@mia-li6257/@era): "over you" must say which receiver. */
+function receiverLabel() {
+  const lat = Number($("obs-lat").value), lon = Number($("obs-lon").value);
+  if (!isFinite(lat) || !isFinite(lon)) return "your receiver";
+  if (Math.abs(lat - 25.205) < 0.01 && Math.abs(lon - 55.271) < 0.01)
+    return "the Dubai demo receiver";
+  const la = Math.abs(lat).toFixed(3) + "°" + (lat >= 0 ? "N" : "S");
+  const lo = Math.abs(lon).toFixed(3) + "°" + (lon >= 0 ? "E" : "W");
+  return "receiver " + la + ", " + lo;
+}
 
 /* ---------- Cesium globe ---------- */
 /* Embedded previews (hackathon platform iframe) get a compact, lighter
@@ -158,7 +179,7 @@ const cloudLayer = viewer.imageryLayers.addImageryProvider(
   })
 );
 cloudLayer.colorToAlpha = Cesium.Color.BLACK;
-cloudLayer.colorToAlphaThreshold = 0.25;
+cloudLayer.colorToAlphaThreshold = 0.45;
 let userCloudAlpha = 0.65;
 /* NOAA infrared is ~4 km native: at city zoom it becomes giant triangles.
    Fade it out below 60 km camera height, gone under 15 km. */
@@ -438,7 +459,7 @@ function tickCountdown() {
   const h = Math.floor(mins / 60), m = mins % 60;
   $("sonde-countdown").textContent =
     (h > 0 ? h + " h " : "") + m + " min  ·  " + fmtUTC(next) +
-    " (" + fmtLocalHM(next) + " local)";
+    " (" + fmtBrowserHM(next) + ")";
 }
 tickCountdown();
 setInterval(tickCountdown, 30000);
@@ -544,7 +565,7 @@ function renderPasses() {
     const day = p.maxT.getHours() >= 7 && p.maxT.getHours() < 17;
     return "<div class='pass' data-idx='" + i + "' title='Click to fly to this pass'><b>" + esc(p.name) + "</b> · max " + Math.round(p.maxEl) + "° " +
       (day ? "(daylight, visible channels)" : "(night, infrared)") + "<br>" +
-      "AOS " + esc(fmtUTC(p.aos)) + " (" + esc(fmtLocalHM(p.aos)) + " local) → max " +
+      "AOS " + esc(fmtUTC(p.aos)) + " (" + esc(fmtBrowserHM(p.aos)) + ") → max " +
       esc(fmtUTC(p.maxT).slice(-9)) + " (az " + Math.round(p.maxAz) + "°) → LOS " +
       esc(fmtUTC(p.los).slice(-9)) + "</div>";
   }).join("");
@@ -575,13 +596,13 @@ function updateNextPassPill() {
   if (!p) { pill.hidden = true; return; }
   pill.hidden = false;
   if (p.aos <= now) {
-    pill.innerHTML = "<b>" + esc(p.name) + "</b> overhead now · max " +
+    pill.innerHTML = "<b>" + esc(p.name) + "</b> overhead " + esc(receiverLabel()) + " now · max " +
       Math.round(p.maxEl) + "° · tune 137.9 MHz";
   } else {
     const sec = Math.max(0, Math.round((p.aos - now) / 1000));
     const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60;
     const cd = (hh > 0 ? hh + "h " : "") + String(mm).padStart(2, "0") + ":" + String(ss).padStart(2, "0");
-    pill.innerHTML = "<b>" + esc(p.name) + "</b> over you in " + cd +
+    pill.innerHTML = "<b>" + esc(p.name) + "</b> over " + esc(receiverLabel()) + " in " + cd +
       " · max " + Math.round(p.maxEl) + "° · 137.9 MHz";
   }
 }
@@ -1033,6 +1054,11 @@ $("panel-toggle").addEventListener("click", () => {
          labels, drop weather-city and SIM-plane labels unless selected. */
       if ((EMBEDDED || window.innerWidth < 1100 || window.innerHeight < 700) &&
           meta.priority < 60 && !selected) continue;
+      /* Feedback (@mia-li6257/@mig661640): at the zoomed-out home view,
+         station/weather/SIM labels pile up. Keep only satellites and the
+         simulated sonde there; the rest return as you zoom in. */
+      if (viewer.camera.positionCartographic.height > 6000000 &&
+          meta.priority < 85 && !selected) continue;
       const rawText = String(text);
       items.push({ x: win.x, y: win.y, kind: iconKindOf(rawText),
                    text: rawText.replace(/^[🎈🛰✈]\s*/u, ""),
@@ -1338,6 +1364,7 @@ let tourTimers = [];
 let tourOn = false;
 function tourCaption(text) {
   const el = $("tour-caption");
+  document.body.classList.toggle("tour-on", !!text);
   el.hidden = !text;
   el.textContent = text || "";
 }
