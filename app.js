@@ -425,16 +425,22 @@ const SONDE_STATIONS = [
   ["Fuzhou 58847", 26.08, 119.30], ["Shantou 59316", 23.35, 116.68],
 ["Taipei 58968", 25.03, 121.56],
   ["Shanghai 58367", 31.40, 121.48], ["Beijing 54511", 39.93, 116.28],
-  ["Hong Kong 45004", 22.31, 114.17], ["Naha 47936", 26.21, 127.69]
+  ["Hong Kong 45004", 22.31, 114.17], ["Naha 47936", 26.21, 127.69],
+  ["SANTA-1 Rovaniemi", 66.50, 25.70]
 ];
 const sondeEntities = [];
 SONDE_STATIONS.forEach(([name, lat, lon]) => {
   const num = name.match(/\d{5}/);
-  const short = num ? num[0] : "sonde";
-  const ent = glbMarker("models/station_vc.glb", 1.1, 52)("radiosonde:" + name, "🎈 " + short, lon, lat, 0,
-    "<h3>" + esc(name) + "</h3><p>Radiosonde station. Balloons launch about 45 min " +
-      "before the 00 / 12 UTC synoptic times (07:15 / 19:15 in China). " +
-      "Listen near 400–406 MHz with an SDR and a simple ground-plane antenna.</p>");
+  const santa = name.startsWith("SANTA-1");
+  const short = santa ? "SANTA-1" : (num ? num[0] : name);
+  const ent = glbMarker("models/station_vc.glb", 1.1, 52)("radiosonde:" + name, (santa ? "🎅 " : "🎈 ") + short, lon, lat, 0,
+    santa
+      ? "<h3>SANTA-1 · Rovaniemi</h3><p>Holiday upper-air sounding (SIMULATED). " +
+        "Merry Shipmas from the Arctic Circle — the reindeer handle the 400 MHz " +
+        "telemetry tonight.</p>"
+      : "<h3>" + esc(name) + "</h3><p>Radiosonde station. Balloons launch about 45 min " +
+        "before the 00 / 12 UTC synoptic times (07:15 / 19:15 in China). " +
+        "Listen near 400–406 MHz with an SDR and a simple ground-plane antenna.</p>");
   sondeEntities.push(ent);
 });
 $("toggle-sonde").addEventListener("change", (e) => {
@@ -765,7 +771,12 @@ $("info-close").addEventListener("click", () => selectEntity(null));
 /* Click handling for entities */
 const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
 handler.setInputAction((click) => {
-  const picked = viewer.scene.pick(click.position);
+  const lab = (window.__rwgLabels || []).find((d) => d.ent &&
+    click.position.x >= d.x && click.position.x <= d.x + d.w &&
+    click.position.y >= d.y && click.position.y <= d.y + d.h);
+  const picked = lab ? { id: lab.ent }
+    : (viewer.scene.drillPick(click.position, 1, 16, 16)[0] ||
+       viewer.scene.pick(click.position));
   const pickedEnt = Cesium.defined(picked) && picked.id
     ? (picked.id.parent || picked.id) : null;
   if (pickedEnt && pickedEnt.description &&
@@ -860,7 +871,7 @@ simEntities.push(simBalloon);
 /* Synthetic aircraft around a generic demo centre (Dubai / Gulf area, like common SDR demo data).
    Callsigns are SIMxxx on purpose: these are not real flights. */
 const simPlanes = [];
-for (let i = 0; i < 18; i++) {
+for (let i = 0; i < 8; i++) {
   const plane = {
     id: "SIM" + String(i + 1).padStart(3, "0"),
     lat: 25.20 + (Math.sin(i * 2.39) * 1.6),
@@ -940,6 +951,15 @@ $("sim-play").addEventListener("click", () => {
   simTimer = requestAnimationFrame(step);
 });
 
+function collapseSheetOnMobile() {
+  if (window.innerWidth > 820) return;
+  const sheet = $("sheet");
+  if (!sheet.classList.contains("sheet-hidden")) {
+    sheet.classList.add("sheet-hidden");
+    $("panel-toggle").textContent = "Show panels";
+    $("panel-toggle").setAttribute("aria-expanded", "false");
+  }
+}
 /* Panel toggle: hide the panels to see the whole globe (mobile especially). */
 $("panel-toggle").addEventListener("click", () => {
   const sheet = $("sheet");
@@ -1060,7 +1080,7 @@ $("panel-toggle").addEventListener("click", () => {
       if (viewer.camera.positionCartographic.height > 6000000 &&
           meta.priority < 85 && !selected) continue;
       const rawText = String(text);
-      items.push({ x: win.x, y: win.y, kind: iconKindOf(rawText),
+      items.push({ ent, x: win.x, y: win.y, kind: iconKindOf(rawText),
                    text: rawText.replace(/^[🎈🛰✈]\s*/u, ""),
                    priority: selected ? 100 : meta.priority, selected });
     }
@@ -1068,6 +1088,7 @@ $("panel-toggle").addEventListener("click", () => {
     ctx.font = "600 12px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textBaseline = "middle";
     const drawn = [];
+    window.__rwgLabels = drawn;
     for (const it of items) {
       const w = Math.ceil(ctx.measureText(it.text).width) + 14 + (it.kind ? 19 : 0);
       const h = 20;
@@ -1097,6 +1118,7 @@ $("panel-toggle").addEventListener("click", () => {
         if (it.priority < 85) continue; // declutter, keep satellites/sonde
         rect = { x: Math.round(spots[0].x), y: Math.round(spots[0].y), w, h };
       }
+      rect.ent = it.ent || null;
       drawn.push(rect);
       const { x, y } = rect;
       // Leader line from anchor to the plate edge nearest it.
@@ -1219,7 +1241,7 @@ async function loadBuildings() {
           vec3 warmLight=mix(vec3(1.0,0.68,0.24),vec3(1.0,0.86,0.52),hash21(cellId*1.7));
           vec3 winColor=mix(warmLight,vec3(0.62,0.86,1.0),step(0.82,hash21(cellId*3.1)));
           float distFade=1.0-0.55*smoothstep(2500.0,12000.0,camDist);
-          vec3 litFacade=wallColor+winColor*(0.0*windowMask*isLit*(1.0-isRoof)*aboveBase*distFade*1.15);
+          vec3 litFacade=wallColor+winColor*(0.9*windowMask*isLit*(1.0-isRoof)*aboveBase*distFade*1.15);
           vec3 roofColor=vec3(0.055,0.115,0.195)+vec3(0.08,0.20,0.35)*fresnel*0.25;
           m.diffuse=mix(litFacade,roofColor,isRoof); m.alpha=1.0; return m;
         }` } });
@@ -1272,6 +1294,7 @@ function updateBuildingsVisibility() {
     esriLayer.saturation = night ? 0.28 : (showB ? 0.45 : 1.15);
     esriLayer.gamma = night ? 0.72 : 1.0;
     viewer.shadows = showB && sceneMode === "day";
+    viewer.scene.globe.enableLighting = showB && sceneMode === "day";
   }
 }
 viewer.camera.changed.addEventListener(updateBuildingsVisibility);
@@ -1280,6 +1303,8 @@ $("toggle-buildings").addEventListener("change", updateBuildingsVisibility);
 
 // ---------- Fly-to Dubai + Burj Khalifa landmark model ----------
 $("fly-dubai").addEventListener("click", () => {
+  if (simPlaying) { cancelAnimationFrame(simTimer); simPlaying = false; }
+  collapseSheetOnMobile();
   loadBuildings();
   /* Compose on the Burj as target (lookAt), heading 35 so the afternoon
      sun rakes across facades; release the transform after arrival. */
@@ -1362,13 +1387,39 @@ function modelSpec(uri, minimumPixelSize) {
    doubles as the 90-second demo video route. Click again to stop. ---------- */
 let tourTimers = [];
 let tourOn = false;
+let tourSteps = [], tourIdx = 0, tourTimer = null;
 function tourCaption(text) {
   const el = $("tour-caption");
   document.body.classList.toggle("tour-on", !!text);
   el.hidden = !text;
-  el.textContent = text || "";
+  if (!text) { el.textContent = ""; return; }
+  el.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = text + "  (" + (tourIdx + 1) + "/" + tourSteps.length + ")";
+  const next = document.createElement("button");
+  next.type = "button"; next.textContent = "Next \u2192"; next.className = "tour-btn";
+  next.addEventListener("click", () => tourGo(tourIdx + 1));
+  const close = document.createElement("button");
+  close.type = "button"; close.textContent = "\u2715"; close.className = "tour-btn";
+  close.setAttribute("aria-label", "Exit tour");
+  close.addEventListener("click", stopTour);
+  const btns = document.createElement("span");
+  btns.style.cssText = "white-space:nowrap;display:inline-flex;gap:6px";
+  btns.append(next, close);
+  el.append(span, btns);
+}
+function tourGo(i) {
+  clearTimeout(tourTimer);
+  if (!tourOn || i >= tourSteps.length) { stopTour(); return; }
+  tourIdx = i;
+  const [, caption, fn] = tourSteps[i];
+  tourCaption(caption); fn();
+  const nextDelay = i + 1 < tourSteps.length
+    ? tourSteps[i + 1][0] - tourSteps[i][0] : 6000;
+  tourTimer = setTimeout(() => tourGo(i + 1), nextDelay);
 }
 function stopTour() {
+  clearTimeout(tourTimer);
   tourTimers.forEach(clearTimeout);
   tourTimers = [];
   tourOn = false;
@@ -1391,15 +1442,16 @@ $("tour-play").addEventListener("click", () => {
       () => { const d = document.querySelector("#pass-list .pass"); if (d) d.click(); }],
     [24000, "A simulated radiosonde flight: ascent, burst near 28 km, parachute descent.",
       () => { if (!simPlaying) $("sim-play").click(); }],
-    [38000, "Dubai in 3D: 18,787 OpenStreetMap buildings with real shadows.",
-      () => $("fly-dubai").click()],
+    [38000, "Dubai in 3D: 18,787 OpenStreetMap buildings, lit for the night.",
+      () => { const nb = document.querySelector('[data-scene="night"]');
+              if (nb) nb.click(); $("fly-dubai").click(); }],
     [50000, "Public data only. No keys, no private reception data. Radio Weather Globe.",
       () => resetView()],
     [58000, "", () => stopTour()]
   ];
-  for (const [delay, caption, fn] of steps) {
-    tourTimers.push(setTimeout(() => { if (!tourOn) return; tourCaption(caption); fn(); }, delay));
-  }
+  tourSteps = steps.filter((s) => s[1]);
+  collapseSheetOnMobile();
+  tourGo(0);
 });
 
 // First-screen story chips: one tap to the three things a visitor should try.
@@ -1496,7 +1548,7 @@ if (EMBEDDED || window.innerWidth < 1100 || window.innerHeight < 700) $("panel-t
 /* Bigger tile cache so replays/recordings reuse fetched tiles. */
 viewer.scene.globe.tileCacheSize = 1000;
 
-$("fly-receiver").addEventListener("click", flyToObserver);
+$("fly-receiver").addEventListener("click", () => { collapseSheetOnMobile(); flyToObserver(); });
 
 /* Shareable receiver link + remember last location (browser only). */
 (function(){

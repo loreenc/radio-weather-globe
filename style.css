@@ -415,7 +415,7 @@ body.embed #title-panel .hint { display: none; }
 #controls label:has(#toggle-buildings) .icon { color: #a78bfa; }
 #obs-lat,#obs-lon{width:96px;}
 
-body.sweep::after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(125,211,252,.18) 50%,transparent 60%);background-size:250% 100%;animation:sweep 1.2s ease forwards;z-index:50}
+body.sweep::before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(125,211,252,.18) 50%,transparent 60%);background-size:250% 100%;animation:sweep 1.2s ease forwards;z-index:50}
 @keyframes sweep{from{background-position:120% 0}to{background-position:-120% 0}}
 
 #fly-receiver{width:100%;margin-top:8px;}
@@ -439,4 +439,44 @@ body.tour-on #next-pass { display: none; }
 @media (max-width: 820px) {
   #tour-caption { bottom: calc(64px + env(safe-area-inset-bottom));
     max-width: 92vw; font-size: 14px; padding: 10px 14px; }
+}
+footer a { pointer-events: auto; color: #9fd3ff; }
+@keyframes tourPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(56,189,248,0.45); } 50% { box-shadow: 0 0 0 7px rgba(56,189,248,0); } }
+#chip-tour, #tour-play { animation: tourPulse 2.2s ease-in-out infinite; }
+body.tour-on #chip-tour, body.tour-on #tour-play { animation: none; }
+
+/* v107 Antigravity review fixes */
+@media (min-width: 821px) {
+  #controls { max-height: calc(100dvh - 422px); overflow-y: auto; }
+  #next-pass { max-width: calc(100vw - 760px); overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+}
+#fly-receiver { background: rgba(56,189,248,0.14); color: #eef4f8;
+  border: 1px solid rgba(56,189,248,0.45); }
+#fly-receiver:hover { background: rgba(56,189,248,0.28); }
+.cesium-viewer-bottom { bottom: 26px !important; opacity: 0.55; }
+.tour-btn { margin-left: 10px; padding: 3px 10px; font-size: 12px;
+  background: rgba(56,189,248,0.18); color: #eef4f8;
+  border: 1px solid rgba(56,189,248,0.5); border-radius: 999px; cursor: pointer; }
+@media (max-width: 820px) {
+  .chips { display: flex; flex-wrap: nowrap; overflow-x: auto; }
+  .chips button { white-space: nowrap; }
+  #sheet { bottom: calc(54px + env(safe-area-inset-bottom)); }
+}
+
+/* v108 Antigravity re-check fixes */
+@media (max-width: 820px) {
+  #title-panel { left: 10px; right: 10px; max-width: none; }
+  #title-panel h1 { padding-right: 110px; }
+  #next-pass { top: 134px; }
+  footer { padding-left: 10px; }
+  .cesium-viewer-bottom { bottom: calc(38px + env(safe-area-inset-bottom)) !important;
+    opacity: 0.45; transform: scale(0.85); transform-origin: left bottom; }
+  #tour-caption { width: calc(100vw - 24px); }
+}
+.tour-btn:last-child { min-width: 38px; }
+@media (max-width: 820px) {
+  .chips { scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  #next-pass { top: 140px; }
 }

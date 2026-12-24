@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=103">
+<link rel="stylesheet" href="style.css?v=109">
 </head>
 <body>
 <div id="globe"></div>
@@ -52,9 +52,9 @@
   </div>
   <button id="reset-view" type="button">Reset view</button>
   <button id="tour-play" type="button">Take the tour</button>
-  <button id="sim-play" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Play sonde flight</button>
+  <button id="sim-play" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Play simulated sonde</button>
   <button id="fly-dubai" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8z"/></svg>Fly to Dubai 3D</button>
-  <button id="fly-receiver" type="button">Fly to receiver</button>
+  <button id="fly-receiver" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Fly to receiver</button>
   <div id="status" role="status">Loading globe…</div>
 </section>
 
@@ -86,12 +86,12 @@
 </div>
 
 <footer>
-  Data: NOAA nowCOAST satellite imagery · Open-Meteo · Esri World Imagery · Buildings © OpenStreetMap contributors · TLEs via tle.ivanstanojevic.me · Built with CesiumJS. Public data only.
+  Data: NOAA nowCOAST · Open-Meteo · Esri · Buildings © OpenStreetMap · TLEs via tle.ivanstanojevic.me · CesiumJS. Public data only. · <a href="https://github.com/loreenc/radio-weather-globe" target="_blank" rel="noopener">Source on GitHub</a>
 </footer>
 
 <script src="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Cesium.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
 <script src="markers.js?v=103"></script>
-<script src="app.js?v=103"></script>
+<script src="app.js?v=109"></script>
 </body>
 </html>
